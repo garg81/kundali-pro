@@ -92,8 +92,8 @@ jobs:
                   applicationId "com.ajayrenugarg.kundalipro"
                   minSdk 24
                   targetSdk 36
-                  versionCode 5
-                  versionName "1.0.4"
+                  versionCode 6
+                  versionName "1.0.5"
               }
 
               signingConfigs {
@@ -223,13 +223,13 @@ jobs:
           public class MainActivity extends Activity {
 
               private WebView webView;
+              private WebView printWebView;
               private ValueCallback<Uri[]> fileChooserCallback;
               private GeolocationPermissions.Callback geoCallback;
               private String geoOrigin;
               private static final int FILE_CHOOSER_REQ = 1001;
               private static final int LOCATION_PERM_REQ = 1002;
               private long lastBackPressMs = 0L;
-              private boolean printPending = false;
 
               @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
               @Override
@@ -248,7 +248,7 @@ jobs:
                       int top, bottom, left, right;
                       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                           android.graphics.Insets sys = insets.getInsets(
-                                  WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                                  WindowInsets.Type.systemBars() | WindowInsets.Type.ime());
                           top = sys.top;
                           bottom = sys.bottom;
                           left = sys.left;
@@ -306,41 +306,7 @@ jobs:
                       public void onPageFinished(WebView view, String url) {
                           super.onPageFinished(view, url);
                           String hookJs = "(function(){"
-                              + "if(!window.__kpPrintHooked){window.__kpPrintHooked=true;"
-                              + "var origOpen=window.open;"
-                              + "window.open=function(u,t,f){"
-                              + "  if(!u&&t==='_blank'){"
-                              + "    var buf='';"
-                              + "    return{"
-                              + "      document:{"
-                              + "        open:function(){buf='';},"
-                              + "        write:function(s){buf+=s;},"
-                              + "        close:function(){"
-                              + "          var old=document.getElementById('__kpPrintOverlay');if(old)old.remove();"
-                              + "          var ov=document.createElement('div');ov.id='__kpPrintOverlay';"
-                              + "          ov.style.cssText='position:fixed;inset:0;z-index:999999;background:#fff;color:#111;overflow:auto;padding:12px;';"
-                              + "          var m=buf.match(/<body[^>]*>([\\s\\S]*)<\\/body>/i);"
-                              + "          ov.innerHTML=m?m[1]:buf;"
-                              + "          var r=document.querySelector('.kp-standalone-shell');if(r)r.style.display='none';"
-                              + "          document.body.appendChild(ov);"
-                              + "        }"
-                              + "      },"
-                              + "      print:function(){if(window.KundaliAndroidBridge&&window.KundaliAndroidBridge.printPage)window.KundaliAndroidBridge.printPage();},"
-                              + "      close:function(){}"
-                              + "    };"
-                              + "  }"
-                              + "  return origOpen?origOpen.apply(window,arguments):null;"
-                              + "};"
-                              + "window.print=function(){"
-                              + "  if(window.KundaliAndroidBridge&&window.KundaliAndroidBridge.printPage){"
-                              + "    window.KundaliAndroidBridge.printPage();"
-                              + "  }"
-                              + "};"
-                              + "window.addEventListener('afterprint',function(){"
-                              + "  var ov=document.getElementById('__kpPrintOverlay');if(ov)ov.remove();"
-                              + "  var r=document.querySelector('.kp-standalone-shell');if(r)r.style.display='';"
-                              + "});}"
-                              + "if(window.__kpBlobHooked)return;window.__kpBlobHooked=true;"
+                              + "if(window.__kpHooksReady)return;window.__kpHooksReady=true;"
                               + "var origClick=HTMLAnchorElement.prototype.click;"
                               + "HTMLAnchorElement.prototype.click=function(){"
                               + "  var h=this.href||'';"
@@ -358,6 +324,31 @@ jobs:
                               + "    return;"
                               + "  }"
                               + "  return origClick.apply(this,arguments);"
+                              + "};"
+                              + "window.print=function(){"
+                              + "  if(window.KundaliAndroidBridge){window.KundaliAndroidBridge.printPage();}"
+                              + "};"
+                              + "var origOpen=window.open;"
+                              + "window.open=function(u){"
+                              + "  if(!u||u===''||u==='about:blank'||String(u).indexOf('blob:')===0){"
+                              + "    var buf='',printed=false;"
+                              + "    var sendPrint=function(){"
+                              + "      if(printed||!buf||!buf.trim())return;"
+                              + "      printed=true;"
+                              + "      if(window.KundaliAndroidBridge&&window.KundaliAndroidBridge.printHtml){"
+                              + "        window.KundaliAndroidBridge.printHtml(buf);"
+                              + "      }"
+                              + "    };"
+                              + "    var fakeDoc={"
+                              + "      open:function(){buf='';printed=false;},"
+                              + "      write:function(s){buf+=(s==null?'':String(s));},"
+                              + "      writeln:function(s){buf+=(s==null?'':String(s))+'\\n';},"
+                              + "      close:function(){setTimeout(sendPrint,250);},"
+                              + "      title:'Kundali Pro Report'"
+                              + "    };"
+                              + "    return{document:fakeDoc,focus:function(){},close:function(){},print:sendPrint,addEventListener:function(){},removeEventListener:function(){}};"
+                              + "  }"
+                              + "  return origOpen?origOpen.apply(window,arguments):null;"
                               + "};"
                               + "})();";
                           view.evaluateJavascript(hookJs, null);
@@ -401,15 +392,6 @@ jobs:
               }
 
               @Override
-              public void onWindowFocusChanged(boolean hasFocus) {
-                  super.onWindowFocusChanged(hasFocus);
-                  if (hasFocus && printPending && webView != null) {
-                      printPending = false;
-                      webView.postDelayed(() -> webView.evaluateJavascript("window.dispatchEvent(new Event('afterprint'));", null), 250);
-                  }
-              }
-
-              @Override
               public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
                   super.onRequestPermissionsResult(requestCode, permissions, grantResults);
                   if (requestCode == LOCATION_PERM_REQ && geoCallback != null) {
@@ -438,29 +420,17 @@ jobs:
 
               @Override
               public void onBackPressed() {
-                  if (webView != null) {
-                      webView.evaluateJavascript(
-                              "(function(){var o=document.getElementById('__kpPrintOverlay');if(o){o.remove();var r=document.querySelector('.kp-standalone-shell');if(r)r.style.display='';return '1';}return '0';})()",
-                              val -> {
-                                  if ("\"1\"".equals(val) || "1".equals(val)) {
-                                      return;
-                                  }
-                                  if (webView.canGoBack()) {
-                                      webView.goBack();
-                                      return;
-                                  }
-                                  long now = System.currentTimeMillis();
-                                  if (now - lastBackPressMs < 2000) {
-                                      finish();
-                                  } else {
-                                      lastBackPressMs = now;
-                                      Toast.makeText(MainActivity.this, "Press back again to exit Kundali Pro", Toast.LENGTH_SHORT).show();
-                                  }
-                              }
-                      );
+                  if (webView != null && webView.canGoBack()) {
+                      webView.goBack();
                       return;
                   }
-                  super.onBackPressed();
+                  long now = System.currentTimeMillis();
+                  if (now - lastBackPressMs < 2000) {
+                      super.onBackPressed();
+                  } else {
+                      lastBackPressMs = now;
+                      Toast.makeText(this, "Press back again to exit Kundali Pro", Toast.LENGTH_SHORT).show();
+                  }
               }
 
               public class KundaliAndroidBridge {
@@ -468,15 +438,53 @@ jobs:
                   public void printPage() {
                       runOnUiThread(() -> {
                           try {
-                              PrintManager printManager = (PrintManager) getSystemService(Context.PRINT_SERVICE);
-                              if (printManager != null && webView != null) {
-                                  printPending = true;
-                                  String jobName = "Kundali_Pro_Report_" + System.currentTimeMillis();
-                                  PrintDocumentAdapter printAdapter = webView.createPrintDocumentAdapter(jobName);
-                                  printManager.print(jobName, printAdapter, new PrintAttributes.Builder().build());
+                              PrintManager pm = (PrintManager) getSystemService(Context.PRINT_SERVICE);
+                              if (pm != null && webView != null) {
+                                  PrintDocumentAdapter adapter = webView.createPrintDocumentAdapter("Kundali_Pro_Report");
+                                  pm.print("Kundali_Pro_Report", adapter, new PrintAttributes.Builder().build());
                               }
                           } catch (Exception e) {
-                              printPending = false;
+                              Toast.makeText(MainActivity.this, "Print failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
+                          }
+                      });
+                  }
+
+                  @JavascriptInterface
+                  public void printHtml(final String html) {
+                      runOnUiThread(() -> {
+                          try {
+                              printWebView = new WebView(MainActivity.this);
+                              WebSettings pws = printWebView.getSettings();
+                              pws.setJavaScriptEnabled(true);
+                              pws.setDomStorageEnabled(true);
+                              pws.setAllowFileAccess(false);
+                              pws.setAllowContentAccess(true);
+                              final WebViewAssetLoader pLoader = new WebViewAssetLoader.Builder()
+                                      .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(MainActivity.this))
+                                      .build();
+                              printWebView.setWebViewClient(new WebViewClient() {
+                                  @Override
+                                  public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                                      return pLoader.shouldInterceptRequest(request.getUrl());
+                                  }
+
+                                  @Override
+                                  public void onPageFinished(WebView view, String url) {
+                                      PrintManager pm = (PrintManager) getSystemService(Context.PRINT_SERVICE);
+                                      if (pm != null) {
+                                          PrintDocumentAdapter adapter = view.createPrintDocumentAdapter("Kundali_Pro_Report");
+                                          pm.print("Kundali_Pro_Report", adapter, new PrintAttributes.Builder().build());
+                                      }
+                                  }
+                              });
+                              printWebView.loadDataWithBaseURL(
+                                      "https://appassets.androidplatform.net/assets/",
+                                      html,
+                                      "text/html",
+                                      "UTF-8",
+                                      null
+                              );
+                          } catch (Exception e) {
                               Toast.makeText(MainActivity.this, "Print failed: " + e.getMessage(), Toast.LENGTH_LONG).show();
                           }
                       });
@@ -533,8 +541,6 @@ jobs:
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > android/app/kundali-pro-release.jks
-          elif [ -f kundali-pro-release.jks ]; then
-            cp -f kundali-pro-release.jks android/app/kundali-pro-release.jks
           else
             keytool -genkeypair -v -keystore android/app/kundali-pro-release.jks \
               -keyalg RSA -keysize 2048 -validity 10000 \
