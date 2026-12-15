@@ -70,6 +70,7 @@ jobs:
           org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
           android.useAndroidX=true
           android.nonTransitiveRClass=true
+          android.suppressUnsupportedCompileSdk=36
           EOF_PROPS
 
           cat << 'EOF_PROGUARD' > android/app/proguard-rules.pro
@@ -85,14 +86,14 @@ jobs:
 
           android {
               namespace 'com.ajayrenugarg.kundalipro'
-              compileSdk 35
+              compileSdk 36
 
               defaultConfig {
                   applicationId "com.ajayrenugarg.kundalipro"
                   minSdk 24
-                  targetSdk 35
-                  versionCode 2
-                  versionName "1.0.1"
+                  targetSdk 36
+                  versionCode 3
+                  versionName "1.0.2"
               }
 
               signingConfigs {
@@ -242,7 +243,7 @@ jobs:
                       int top, bottom, left, right;
                       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                           android.graphics.Insets sys = insets.getInsets(
-                                  WindowInsets.Type.systemBars() | WindowInsets.Type.ime());
+                                  WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
                           top = sys.top;
                           bottom = sys.bottom;
                           left = sys.left;
@@ -454,6 +455,8 @@ jobs:
         run: |
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > android/app/kundali-pro-release.jks
+          elif [ -f kundali-pro-release.jks ]; then
+            cp -f kundali-pro-release.jks android/app/kundali-pro-release.jks
           else
             keytool -genkeypair -v -keystore android/app/kundali-pro-release.jks \
               -keyalg RSA -keysize 2048 -validity 10000 \
