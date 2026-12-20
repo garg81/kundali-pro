@@ -27,6 +27,7 @@ jobs:
         run: |
           mkdir -p android/app/src/main/java/com/ajayrenugarg/kundalipro
           mkdir -p android/app/src/main/res/values
+          mkdir -p android/app/src/main/res/values-v31
           mkdir -p android/app/src/main/assets
           mkdir -p android/app/src/main/res/mipmap-xxxhdpi
           mkdir -p android/app/src/main/res/mipmap-xxhdpi
@@ -94,8 +95,8 @@ jobs:
                   applicationId "com.ajayrenugarg.kundalipro"
                   minSdk 24
                   targetSdk 36
-                  versionCode 7
-                  versionName "1.0.6"
+                  versionCode 8
+                  versionName "1.0.7"
               }
 
               signingConfigs {
@@ -175,12 +176,26 @@ jobs:
           <?xml version="1.0" encoding="utf-8"?>
           <resources>
               <style name="AppTheme" parent="android:Theme.DeviceDefault.NoActionBar">
-                  <item name="android:statusBarColor">#0f172a</item>
-                  <item name="android:navigationBarColor">#0f172a</item>
-                  <item name="android:windowBackground">#0f172a</item>
+                  <item name="android:statusBarColor">#000000</item>
+                  <item name="android:navigationBarColor">#000000</item>
+                  <item name="android:windowBackground">#000000</item>
               </style>
           </resources>
           EOF_STYLES
+
+          cat << 'EOF_STYLES_V31' > android/app/src/main/res/values-v31/styles.xml
+          <?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <style name="AppTheme" parent="android:Theme.DeviceDefault.NoActionBar">
+                  <item name="android:statusBarColor">#000000</item>
+                  <item name="android:navigationBarColor">#000000</item>
+                  <item name="android:windowBackground">#000000</item>
+                  <item name="android:windowSplashScreenBackground">#000000</item>
+                  <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+                  <item name="android:windowSplashScreenIconBackgroundColor">#000000</item>
+              </style>
+          </resources>
+          EOF_STYLES_V31
 
           cat << 'EOF_JAVA' > android/app/src/main/java/com/ajayrenugarg/kundalipro/MainActivity.java
           package com.ajayrenugarg.kundalipro;
@@ -566,4 +581,3 @@ jobs:
             android/app/build/outputs/apk/release/app-release.apk
             android/app/build/outputs/bundle/release/app-release.aab
             android/app/kundali-pro-release.jks
-
